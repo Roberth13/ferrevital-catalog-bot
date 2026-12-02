@@ -1,22 +1,42 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Supplier;
+use App\Services\FormulaPricingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class PricingRuleController extends Controller
 {
+    public function __construct(
+        private readonly FormulaPricingService $formulaService
+    ) {
+    }
+
     public function index(): View
     {
         $suppliers = Supplier::withCount('products')->orderBy('name')->get();
         $totalProducts = Product::count();
-        $productsWithSalePrice = Product::whereNotNull('precio_venta_usd')->orWhereNotNull('precio_venta_bs')->count();
+        $productsWithSalePrice = Product::whereNotNull('precio_venta_usd')
+            ->orWhereNotNull('precio_venta_bs')
+            ->count();
 
-        return view('pricing.index', compact('suppliers', 'totalProducts', 'productsWithSalePrice'));
+        $sampleCosts = $this->buildSampleCostsMap();
+
+        return view('pricing.index', compact(
+            'suppliers',
+            'totalProducts',
+            'productsWithSalePrice',
+            'sampleCosts'
+        ));
     }
 
     public function apply(Request $request): RedirectResponse
@@ -24,80 +44,98 @@ class PricingRuleController extends Controller
         $validated = $request->validate([
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
             'base_price' => ['required', 'in:divisa,bs'],
-            'formula' => ['required', 'in:margin_percent,markup_percent,multiplier,fixed_add,bcv_tasa'],
-            'value' => ['required', 'numeric', 'min:0'],
+            'formula' => ['required', 'string', 'max:255'],
             'target_price' => ['required', 'in:precio_venta_usd,precio_venta_bs'],
             'round_cents' => ['nullable', 'boolean'],
         ]);
 
+        try {
+            $normalizedFormula = $this->formulaService->validate($validated['formula']);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages([
+                'formula' => $e->getMessage(),
+            ]);
+        }
+
         $query = Product::query();
 
-        if (!empty($validated['supplier_id'])) {
+        if (! empty($validated['supplier_id'])) {
             $query->where('supplier_id', $validated['supplier_id']);
         }
 
         $baseCol = $validated['base_price'] === 'divisa' ? 'precio_divisa' : 'precio_bs';
         $targetCol = $validated['target_price'];
-        $formula = $validated['formula'];
-        $val = (float) $validated['value'];
-        $roundCents = !empty($validated['round_cents']);
+        $roundUp = $request->boolean('round_cents');
 
-        // Solo productos que tengan el precio base
         $query->whereNotNull($baseCol)->where($baseCol, '>', 0);
 
         $updatedCount = 0;
 
-        $query->chunkById(500, function ($products) use ($baseCol, $targetCol, $formula, $val, $roundCents, &$updatedCount) {
-            foreach ($products as $p) {
-                $base = (float) $p->{$baseCol};
-                $calc = 0.0;
+        try {
+            DB::transaction(function () use ($query, $baseCol, $targetCol, $normalizedFormula, $roundUp, &$updatedCount): void {
+                $query->chunkById(500, function ($products) use ($baseCol, $targetCol, $normalizedFormula, $roundUp, &$updatedCount): void {
+                    foreach ($products as $product) {
+                        $base = (float) $product->{$baseCol};
+                        $calculated = $this->formulaService->calculate($normalizedFormula, $base, $roundUp);
 
-                switch ($formula) {
-                    case 'margin_percent':
-                        // Precio = Costo * (1 + Margen/100)  (ej. Costo 10 + 30% = 13)
-                        $calc = $base * (1 + ($val / 100));
-                        break;
-
-                    case 'markup_percent':
-                        // Margen sobre venta: Costo / (1 - Margen/100) (ej. Margen 30% real)
-                        if ($val >= 100) {
-                            $calc = $base * 2;
-                        } else {
-                            $calc = $base / (1 - ($val / 100));
-                        }
-                        break;
-
-                    case 'multiplier':
-                        // Multiplicador directo (ej. Costo * 1.35)
-                        $calc = $base * $val;
-                        break;
-
-                    case 'fixed_add':
-                        // Suma fija (ej. Costo + $5)
-                        $calc = $base + $val;
-                        break;
-
-                    case 'bcv_tasa':
-                        // Multiplicar base USD por Tasa (ej. Tasa 45.50 Bs/$)
-                        $calc = $base * $val;
-                        break;
-                }
-
-                if ($roundCents) {
-                    // Redondeo comercial a entero (ej. 13.20 -> 14.00 o ceil/round)
-                    $calc = ceil($calc);
-                } else {
-                    $calc = round($calc, 2);
-                }
-
-                $p->{$targetCol} = $calc;
-                $p->save();
-                $updatedCount++;
-            }
-        });
+                        $product->{$targetCol} = $calculated;
+                        $product->save();
+                        $updatedCount++;
+                    }
+                });
+            });
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages([
+                'formula' => $e->getMessage(),
+            ]);
+        }
 
         $msg = "Se actualizaron correctamente {$updatedCount} precios de venta ({$targetCol}).";
+
         return redirect()->route('pricing.index')->with('status', $msg);
     }
-}
 
+    /**
+     * Obtiene un costo de ejemplo por proveedor y columna base para la vista previa en vivo.
+     *
+     * @return array<string, array{divisa: float, bs: float}>
+     */
+    private function buildSampleCostsMap(): array
+    {
+        $divisaBySupplier = Product::query()
+            ->whereNotNull('precio_divisa')
+            ->where('precio_divisa', '>', 0)
+            ->groupBy('supplier_id')
+            ->selectRaw('supplier_id, MIN(precio_divisa) as sample_cost')
+            ->pluck('sample_cost', 'supplier_id');
+
+        $bsBySupplier = Product::query()
+            ->whereNotNull('precio_bs')
+            ->where('precio_bs', '>', 0)
+            ->groupBy('supplier_id')
+            ->selectRaw('supplier_id, MIN(precio_bs) as sample_cost')
+            ->pluck('sample_cost', 'supplier_id');
+
+        $defaultDivisa = (float) ($divisaBySupplier->first() ?? 100.0);
+        $defaultBs = (float) ($bsBySupplier->first() ?? 100.0);
+
+        $map = [
+            'all' => [
+                'divisa' => $defaultDivisa,
+                'bs' => $defaultBs,
+            ],
+        ];
+
+        $supplierIds = $divisaBySupplier->keys()->merge($bsBySupplier->keys())->unique();
+
+        foreach ($supplierIds as $supplierId) {
+            $key = (string) $supplierId;
+            $map[$key] = [
+                'divisa' => (float) ($divisaBySupplier[$supplierId] ?? 100.0),
+                'bs' => (float) ($bsBySupplier[$supplierId] ?? 100.0),
+            ];
+        }
+
+        return $map;
+    }
+}

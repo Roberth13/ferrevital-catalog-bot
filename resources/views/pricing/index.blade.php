@@ -86,34 +86,45 @@
                         </div>
                     </div>
 
-                    <!-- 4. Tipo de Fórmula -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                        <div>
-                            <label for="formula" class="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
-                                4. Tipo de Fórmula:
-                            </label>
-                            <select name="formula" id="formula" onchange="updateFormulaLabel()" class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
-                                <option value="margin_percent" {{ old('formula') == 'margin_percent' ? 'selected' : '' }}>Porcentaje de Ganancia (+ % Margen)</option>
-                                <option value="markup_percent" {{ old('formula') == 'markup_percent' ? 'selected' : '' }}>Margen sobre precio final (Markup %)</option>
-                                <option value="multiplier" {{ old('formula') == 'multiplier' ? 'selected' : '' }}>Multiplicador directo (Factor X)</option>
-                                <option value="bcv_tasa" {{ old('formula') == 'bcv_tasa' ? 'selected' : '' }}>Tasa de Cambio BCV / Divisa a Bs</option>
-                                <option value="fixed_add" {{ old('formula') == 'fixed_add' ? 'selected' : '' }}>Monto fijo adicional (+ Valor fijo)</option>
-                            </select>
-                        </div>
+                    <!-- 4. Fórmula de Cálculo -->
+                    <div>
+                        <label for="formula" class="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                            4. FÓRMULA DE CÁLCULO:
+                        </label>
+                        <input
+                            type="text"
+                            name="formula"
+                            id="formula"
+                            required
+                            value="{{ old('formula') }}"
+                            placeholder="Ej: ((costo * 0.8) * 1.25) * 1.16"
+                            autocomplete="off"
+                            class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 font-mono"
+                        >
+                        <p class="text-xs text-stone-500 mt-1.5">
+                            La variable base es <code class="px-1 py-0.5 bg-stone-100 rounded text-stone-800 font-semibold">costo</code> (correspondiente a la columna elegida en el paso 2). Admite operadores <code class="font-semibold">+</code>, <code class="font-semibold">-</code>, <code class="font-semibold">*</code>, <code class="font-semibold">/</code>, paréntesis <code class="font-semibold">()</code>, decimales con punto o coma, y la letra <code class="font-semibold">x</code> o <code class="font-semibold">X</code> como multiplicación.
+                        </p>
 
-                        <!-- 5. Valor -->
-                        <div>
-                            <label for="value" id="valLabel" class="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
-                                Porcentaje / Valor a aplicar (%):
-                            </label>
-                            <input type="number" step="0.01" min="0" name="value" id="value" required value="{{ old('value', '30') }}" placeholder="Ej. 30" class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900">
+                        <!-- Previsualización en vivo -->
+                        <div id="formulaPreviewBox" class="mt-3 p-3.5 rounded-lg border border-stone-200 bg-[#FAF8F5] text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div class="text-stone-600">
+                                <span class="font-semibold text-stone-700">Vista previa en vivo</span>
+                                <span class="mx-1 text-stone-400">•</span>
+                                <span>Costo de prueba: <strong id="previewSampleCost" class="text-stone-900 font-mono">$100.00</strong></span>
+                                <span id="previewNormalizedWrap" class="hidden sm:inline text-stone-400 ml-2 font-mono">
+                                    (<span id="previewNormalized"></span>)
+                                </span>
+                            </div>
+                            <div id="previewResultWrap" class="font-semibold text-stone-500">
+                                Escribe una fórmula para previsualizar
+                            </div>
                         </div>
                     </div>
 
                     <!-- Redondeo -->
-                    <div class="pt-2">
+                    <div class="pt-1">
                         <label class="inline-flex items-center cursor-pointer">
-                            <input type="checkbox" name="round_cents" value="1" {{ old('round_cents') ? 'checked' : '' }} class="rounded border-stone-300 text-amber-600 shadow-2xs focus:ring-amber-500">
+                            <input type="checkbox" name="round_cents" id="round_cents" value="1" {{ old('round_cents') ? 'checked' : '' }} class="rounded border-stone-300 text-amber-600 shadow-2xs focus:ring-amber-500">
                             <span class="ms-2 text-sm text-stone-700">Redondear al entero superior más cercano (eliminar centavos, ej. 12.30 -> 13.00)</span>
                         </label>
                     </div>
@@ -131,26 +142,193 @@
     </div>
 
     <script>
-        function updateFormulaLabel() {
-            const f = document.getElementById('formula').value;
-            const lbl = document.getElementById('valLabel');
-            const target = document.getElementById('target_price');
-            const base = document.getElementById('base_price');
+        (function () {
+            const sampleCosts = @json($sampleCosts);
+            const supplierEl = document.getElementById('supplier_id');
+            const basePriceEl = document.getElementById('base_price');
+            const targetPriceEl = document.getElementById('target_price');
+            const formulaEl = document.getElementById('formula');
+            const roundCentsEl = document.getElementById('round_cents');
 
-            if (f === 'margin_percent') {
-                lbl.innerText = 'Margen Porcentual a sumar (Ej. 35 para +35%):';
-            } else if (f === 'markup_percent') {
-                lbl.innerText = 'Margen deseado sobre venta (Ej. 30 para 30%):';
-            } else if (f === 'multiplier') {
-                lbl.innerText = 'Factor multiplicador (Ej. 1.35):';
-            } else if (f === 'bcv_tasa') {
-                lbl.innerText = 'Tasa de cambio (Bs por cada 1 USD):';
-                base.value = 'divisa';
-                target.value = 'precio_venta_bs';
-            } else if (f === 'fixed_add') {
-                lbl.innerText = 'Monto fijo a sumar:';
+            const sampleCostEl = document.getElementById('previewSampleCost');
+            const normalizedWrapEl = document.getElementById('previewNormalizedWrap');
+            const normalizedEl = document.getElementById('previewNormalized');
+            const resultWrapEl = document.getElementById('previewResultWrap');
+
+            function normalizeFormula(raw) {
+                let norm = raw.replace(/\s+/g, '');
+                norm = norm.replace(/^=+/, '');
+                norm = norm.toLowerCase();
+                norm = norm.replace(/,/g, '.');
+                norm = norm.replace(/(costo|[0-9)])x(?=[0-9.(]|costo)/g, '$1*');
+                return norm;
             }
-        }
+
+            function tokenize(expr) {
+                const tokens = [];
+                let i = 0;
+                while (i < expr.length) {
+                    const ch = expr[i];
+                    if (/[0-9.]/.test(ch)) {
+                        let num = '';
+                        let dotCount = 0;
+                        while (i < expr.length && /[0-9.]/.test(expr[i])) {
+                            if (expr[i] === '.') dotCount++;
+                            if (dotCount > 1) throw new Error('Número decimal inválido');
+                            num += expr[i++];
+                        }
+                        if (num === '.') throw new Error('Número inválido');
+                        tokens.push({ type: 'num', value: parseFloat(num) });
+                        continue;
+                    }
+                    if (expr.startsWith('costo', i)) {
+                        tokens.push({ type: 'var', value: 'costo' });
+                        i += 5;
+                        continue;
+                    }
+                    if ('+-*/()'.includes(ch)) {
+                        tokens.push({ type: 'op', value: ch });
+                        i++;
+                        continue;
+                    }
+                    throw new Error('Carácter no permitido');
+                }
+                return tokens;
+            }
+
+            function evaluateFormula(expr, costo) {
+                if (!/^(?:[0-9+\-*/().]|costo)+$/.test(expr)) {
+                    throw new Error('Caracteres no permitidos');
+                }
+
+                const tokens = tokenize(expr);
+                let pos = 0;
+
+                function peek() {
+                    return tokens[pos] || null;
+                }
+
+                function consume() {
+                    return tokens[pos++] || null;
+                }
+
+                function parseExpression() {
+                    let left = parseTerm();
+                    while (peek() && peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
+                        const op = consume().value;
+                        const right = parseTerm();
+                        left = op === '+' ? left + right : left - right;
+                    }
+                    return left;
+                }
+
+                function parseTerm() {
+                    let left = parseFactor();
+                    while (peek() && peek().type === 'op' && (peek().value === '*' || peek().value === '/')) {
+                        const op = consume().value;
+                        const right = parseFactor();
+                        if (op === '/') {
+                            if (right === 0) throw new Error('División por cero');
+                            left = left / right;
+                        } else {
+                            left = left * right;
+                        }
+                    }
+                    return left;
+                }
+
+                function parseFactor() {
+                    const tok = peek();
+                    if (!tok) throw new Error('Expresión incompleta');
+
+                    if (tok.type === 'op' && (tok.value === '+' || tok.value === '-')) {
+                        consume();
+                        const val = parseFactor();
+                        return tok.value === '-' ? -val : val;
+                    }
+
+                    if (tok.type === 'op' && tok.value === '(') {
+                        consume();
+                        const val = parseExpression();
+                        const closing = consume();
+                        if (!closing || closing.type !== 'op' || closing.value !== ')') {
+                            throw new Error('Paréntesis sin cerrar');
+                        }
+                        return val;
+                    }
+
+                    if (tok.type === 'num') {
+                        consume();
+                        return tok.value;
+                    }
+
+                    if (tok.type === 'var') {
+                        consume();
+                        return costo;
+                    }
+
+                    throw new Error('Sintaxis inválida');
+                }
+
+                const result = parseExpression();
+                if (pos < tokens.length) {
+                    throw new Error('Sintaxis inválida');
+                }
+                if (!Number.isFinite(result)) {
+                    throw new Error('Resultado inválido');
+                }
+                return result;
+            }
+
+            function getSampleCost() {
+                const supplierKey = supplierEl.value ? String(supplierEl.value) : 'all';
+                const baseCol = basePriceEl.value === 'bs' ? 'bs' : 'divisa';
+                const entry = sampleCosts[supplierKey] || sampleCosts['all'];
+                const val = entry && entry[baseCol] ? Number(entry[baseCol]) : 100;
+                return val > 0 ? val : 100;
+            }
+
+            function updatePreview() {
+                const sampleCost = getSampleCost();
+                const basePrefix = basePriceEl.value === 'bs' ? 'Bs. ' : '$';
+                const targetPrefix = targetPriceEl.value === 'precio_venta_bs' ? 'Bs. ' : '$';
+
+                sampleCostEl.textContent = `${basePrefix}${sampleCost.toFixed(2)}`;
+
+                const rawFormula = formulaEl.value.trim();
+                if (!rawFormula) {
+                    normalizedWrapEl.classList.add('hidden');
+                    resultWrapEl.className = 'font-semibold text-stone-500';
+                    resultWrapEl.textContent = 'Escribe una fórmula para previsualizar';
+                    return;
+                }
+
+                const normalized = normalizeFormula(rawFormula);
+                normalizedEl.textContent = normalized;
+                normalizedWrapEl.classList.remove('hidden');
+
+                try {
+                    let result = evaluateFormula(normalized, sampleCost);
+                    if (roundCentsEl.checked) {
+                        result = Math.ceil(result);
+                    } else {
+                        result = Math.round(result * 100) / 100;
+                    }
+
+                    resultWrapEl.className = 'text-sm font-bold text-amber-800';
+                    resultWrapEl.textContent = `Resultado: ${targetPrefix}${result.toFixed(2)}`;
+                } catch (err) {
+                    resultWrapEl.className = 'font-semibold text-rose-600';
+                    resultWrapEl.textContent = err.message || 'Fórmula inválida';
+                }
+            }
+
+            [supplierEl, basePriceEl, targetPriceEl, roundCentsEl].forEach(el => {
+                el.addEventListener('change', updatePreview);
+            });
+            formulaEl.addEventListener('input', updatePreview);
+
+            updatePreview();
+        })();
     </script>
 </x-app-layout>
-
