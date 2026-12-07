@@ -25,9 +25,22 @@ class ProcessCatalog implements ShouldQueue
 
     public function handle(): void
     {
-        $this->catalog->update([
-            'status' => 'procesando',
-        ]);
+        $claimed = DB::transaction(function (): bool {
+            $catalog = Catalog::query()->lockForUpdate()->find($this->catalog->id);
+
+            if (! $catalog || $catalog->status !== 'pendiente') {
+                return false;
+            }
+
+            $catalog->update(['status' => 'procesando']);
+            $this->catalog = $catalog;
+
+            return true;
+        });
+
+        if (! $claimed) {
+            return;
+        }
 
         $fullPdfPath = Storage::disk('local')->path($this->catalog->path);
         if (! file_exists($fullPdfPath)) {

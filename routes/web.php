@@ -24,6 +24,7 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/catalogs', [CatalogController::class, 'index'])->name('catalogs.index');
         Route::post('/catalogs', [CatalogController::class, 'store'])->name('catalogs.store');
+        Route::delete('/catalogs/{catalog}', [CatalogController::class, 'destroy'])->name('catalogs.destroy');
 
         Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
         Route::get('/suppliers/{supplier}/edit', [SupplierController::class, 'edit'])->name('suppliers.edit');

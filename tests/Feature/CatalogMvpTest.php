@@ -63,6 +63,103 @@ class CatalogMvpTest extends TestCase
         $this->actingAs($admin)->get('/suppliers')->assertStatus(200);
     }
 
+    public function test_admin_can_delete_catalog_and_its_linked_products_and_pdf(): void
+    {
+        Storage::fake('local');
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $supplier = Supplier::create(['name' => 'Proveedor a eliminar']);
+        $catalog = Catalog::create([
+            'supplier_id' => $supplier->id,
+            'original_name' => 'catalogo.pdf',
+            'path' => 'catalogs/catalogo.pdf',
+            'status' => 'listo',
+        ]);
+        Storage::disk('local')->put($catalog->path, 'pdf');
+
+        $linkedProduct = Product::create([
+            'supplier_id' => $supplier->id,
+            'catalog_id' => $catalog->id,
+            'codigo' => 'LINKED',
+            'nombre' => 'Producto vinculado',
+        ]);
+        $otherProduct = Product::create([
+            'supplier_id' => $supplier->id,
+            'codigo' => 'OTHER',
+            'nombre' => 'Producto sin vincular',
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('catalogs.destroy', $catalog))
+            ->assertRedirect(route('catalogs.index'))
+            ->assertSessionHas('status', 'Catálogo eliminado junto con 1 producto vinculado.');
+
+        $this->assertDatabaseMissing('catalogs', ['id' => $catalog->id]);
+        $this->assertDatabaseMissing('products', ['id' => $linkedProduct->id]);
+        $this->assertDatabaseHas('products', ['id' => $otherProduct->id]);
+        Storage::disk('local')->assertMissing($catalog->path);
+    }
+
+    public function test_active_catalog_cannot_be_deleted(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $supplier = Supplier::create(['name' => 'Proveedor procesando']);
+        $catalog = Catalog::create([
+            'supplier_id' => $supplier->id,
+            'original_name' => 'catalogo.pdf',
+            'path' => 'catalogs/catalogo.pdf',
+            'status' => 'procesando',
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('catalogs.destroy', $catalog))
+            ->assertRedirect(route('catalogs.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('catalogs', ['id' => $catalog->id]);
+    }
+
+    public function test_product_list_shows_sale_prices_in_separate_currency_columns(): void
+    {
+        $empleado = User::where('email', 'empleado@example.com')->firstOrFail();
+        $supplier = Supplier::create(['name' => 'Proveedor Precios']);
+        $both = Product::create([
+            'supplier_id' => $supplier->id,
+            'codigo' => 'BOTH',
+            'nombre' => 'Ambos precios',
+            'precio_venta_usd' => 12.50,
+            'precio_venta_bs' => 450.25,
+        ]);
+        $bsOnly = Product::create([
+            'supplier_id' => $supplier->id,
+            'codigo' => 'BS',
+            'nombre' => 'Solo bolívares',
+            'precio_venta_bs' => 100.00,
+        ]);
+        $usdOnly = Product::create([
+            'supplier_id' => $supplier->id,
+            'codigo' => 'USD',
+            'nombre' => 'Solo divisas',
+            'precio_venta_usd' => 0,
+        ]);
+
+        $response = $this->actingAs($empleado)->get('/products');
+        $response->assertOk()->assertSeeInOrder(['PVP Venta USD', 'PVP Venta Bs']);
+
+        $document = new \DOMDocument();
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+
+        foreach ([
+            [$both, '$12.50', 'Bs. 450.25'],
+            [$bsOnly, 'Sin calcular', 'Bs. 100.00'],
+            [$usdOnly, '$0.00', 'Sin calcular'],
+        ] as [$product, $usd, $bs]) {
+            $cells = $xpath->query("//tr[@onclick='openProductModal({$product->id})']/td");
+            $this->assertSame($usd, trim($cells->item(5)->textContent));
+            $this->assertSame($bs, trim($cells->item(6)->textContent));
+        }
+    }
+
     public function test_reuploading_same_catalog_updates_products_without_duplicates(): void
     {
         $supplier = Supplier::create(['name' => 'Supplier A']);

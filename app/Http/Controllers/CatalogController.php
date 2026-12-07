@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcessCatalog;
 use App\Models\Catalog;
 use App\Models\Supplier;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class CatalogController extends Controller
@@ -47,5 +49,40 @@ class CatalogController extends Controller
         ProcessCatalog::dispatch($catalog);
 
         return redirect()->route('catalogs.index')->with('status', 'Catálogo subido. Extracción en cola iniciada.');
+    }
+
+    public function destroy(Catalog $catalog): RedirectResponse
+    {
+        [$path, $deletedProducts] = DB::transaction(function () use ($catalog): array {
+            $catalog = Catalog::query()->lockForUpdate()->findOrFail($catalog->id);
+
+            if (in_array($catalog->status, ['pendiente', 'procesando'], true)) {
+                return [null, 0];
+            }
+
+            $path = $catalog->path;
+            $deletedProducts = $catalog->products()->delete();
+            $catalog->delete();
+
+            return [$path, $deletedProducts];
+        });
+
+        if ($path === null) {
+            return redirect()->route('catalogs.index')->with('error', 'No se puede eliminar un catálogo pendiente o en procesamiento.');
+        }
+
+        $productLabel = $deletedProducts === 1 ? 'producto vinculado' : 'productos vinculados';
+
+        if (Storage::disk('local')->exists($path) && ! Storage::disk('local')->delete($path)) {
+            return redirect()->route('catalogs.index')->with(
+                'error',
+                "Se eliminaron el catálogo y {$deletedProducts} {$productLabel}, pero no se pudo borrar el archivo PDF."
+            );
+        }
+
+        return redirect()->route('catalogs.index')->with(
+            'status',
+            "Catálogo eliminado junto con {$deletedProducts} {$productLabel}."
+        );
     }
 }

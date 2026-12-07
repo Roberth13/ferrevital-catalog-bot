@@ -103,6 +103,7 @@
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Nombre</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Costo USD</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-amber-900 uppercase tracking-wider">PVP Venta USD</th>
+                                <th class="px-5 py-3.5 text-left text-xs font-semibold text-amber-900 uppercase tracking-wider">PVP Venta Bs</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Garantía</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Estado</th>
                                 @if(Auth::user()->isAdmin())
@@ -154,9 +155,14 @@
                                         {{ $product->precio_divisa ? '$' . number_format($product->precio_divisa, 2) : '—' }}
                                     </td>
                                     <td class="px-5 py-3.5 whitespace-nowrap text-sm font-bold text-amber-800 bg-amber-50/50">
-                                        @if($product->precio_venta_usd)
+                                        @if($product->precio_venta_usd !== null)
                                             ${{ number_format($product->precio_venta_usd, 2) }}
-                                        @elseif($product->precio_venta_bs)
+                                        @else
+                                            <span class="text-stone-400 font-normal text-xs italic">Sin calcular</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-3.5 whitespace-nowrap text-sm font-bold text-amber-800 bg-amber-50/50">
+                                        @if($product->precio_venta_bs !== null)
                                             Bs. {{ number_format($product->precio_venta_bs, 2) }}
                                         @else
                                             <span class="text-stone-400 font-normal text-xs italic">Sin calcular</span>
@@ -186,7 +192,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ (Auth::user()->isAdmin() ? 8 : 7) + (!empty($aiRankRequested) ? 1 : 0) }}" class="px-6 py-8 text-center text-stone-500 text-sm">
+                                    <td colspan="{{ (Auth::user()->isAdmin() ? 10 : 9) + (!empty($aiRankRequested) ? 1 : 0) }}" class="px-6 py-8 text-center text-stone-500 text-sm">
                                         No se encontraron productos con los criterios especificados.
                                     </td>
                                 </tr>

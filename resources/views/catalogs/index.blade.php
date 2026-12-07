@@ -15,6 +15,12 @@
                 </div>
             @endif
 
+            @if (session('error'))
+                <div class="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm">
+                    {{ session('error') }}
+                </div>
+            @endif
+
             @if ($errors->any())
                 <div class="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm">
                     <ul class="list-disc pl-5 space-y-1">
@@ -89,6 +95,7 @@
                                 <th class="px-5 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Productos</th>
                                 <th class="px-5 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Costo USD</th>
                                 <th class="px-5 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Mensaje / Error</th>
+                                <th class="px-5 py-3 text-right text-xs font-semibold text-stone-500 uppercase tracking-wider">Acción</th>
                             </tr>
                         </thead>
                         <tbody class="bg-white divide-y divide-stone-100">
@@ -136,10 +143,25 @@
                                             {{ $catalog->message ?: '—' }}
                                         </div>
                                     </td>
+                                    <td class="px-5 py-3.5 whitespace-nowrap text-right">
+                                        @if(in_array($catalog->status, ['pendiente', 'procesando'], true))
+                                            <span class="text-xs text-stone-400" title="No se puede eliminar mientras se procesa">
+                                                En proceso
+                                            </span>
+                                        @else
+                                            <form method="POST" action="{{ route('catalogs.destroy', $catalog) }}" onsubmit="return confirm('¿Eliminar este catálogo, su PDF y todos los productos actualmente vinculados? Esta acción no se puede deshacer.')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="text-xs font-semibold text-rose-700 hover:text-rose-900">
+                                                    Eliminar
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="px-6 py-8 text-center text-stone-500 text-sm">
+                                    <td colspan="9" class="px-6 py-8 text-center text-stone-500 text-sm">
                                         No se ha subido ningún catálogo todavía.
                                     </td>
                                 </tr>
