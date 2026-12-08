@@ -99,8 +99,9 @@ class CatalogMvpTest extends TestCase
         Storage::disk('local')->assertMissing($catalog->path);
     }
 
-    public function test_active_catalog_cannot_be_deleted(): void
+    public function test_admin_can_delete_catalog_while_it_is_processing(): void
     {
+        Storage::fake('local');
         $admin = User::where('email', 'admin@example.com')->firstOrFail();
         $supplier = Supplier::create(['name' => 'Proveedor procesando']);
         $catalog = Catalog::create([
@@ -109,19 +110,60 @@ class CatalogMvpTest extends TestCase
             'path' => 'catalogs/catalogo.pdf',
             'status' => 'procesando',
         ]);
+        Storage::disk('local')->put($catalog->path, 'pdf');
+        $product = Product::create([
+            'supplier_id' => $supplier->id,
+            'catalog_id' => $catalog->id,
+            'codigo' => 'PROCESANDO',
+            'nombre' => 'Producto durante procesamiento',
+        ]);
 
         $this->actingAs($admin)
             ->delete(route('catalogs.destroy', $catalog))
             ->assertRedirect(route('catalogs.index'))
-            ->assertSessionHas('error');
+            ->assertSessionHas('status', 'Catálogo eliminado junto con 1 producto vinculado.');
 
-        $this->assertDatabaseHas('catalogs', ['id' => $catalog->id]);
+        $this->assertDatabaseMissing('catalogs', ['id' => $catalog->id]);
+        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+        Storage::disk('local')->assertMissing($catalog->path);
+    }
+
+    public function test_admin_can_save_supplier_price_formulas_and_they_are_available_in_pricing(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $supplier = Supplier::create(['name' => 'Proveedor con fórmulas']);
+
+        $this->actingAs($admin)
+            ->put(route('suppliers.update', $supplier), [
+                'formula_usd' => 'costo * 1.25',
+                'formula_bs' => 'costo * 1.30',
+                'tiempo_entrega' => '24 a 48 horas',
+            ])
+            ->assertRedirect(route('suppliers.index'));
+
+        $this->assertDatabaseHas('suppliers', [
+            'id' => $supplier->id,
+            'formula_usd' => 'costo * 1.25',
+            'formula_bs' => 'costo * 1.30',
+            'tiempo_entrega' => '24 a 48 horas',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('pricing.index'))
+            ->assertOk()
+            ->assertSee('data-formula-usd="costo * 1.25"', false)
+            ->assertSee('data-formula-bs="costo * 1.30"', false)
+            ->assertSee('Costo en Divisa (USD / Ref)')
+            ->assertSee('Precio de Venta en Bolívares (PVP Bs)');
     }
 
     public function test_product_list_shows_sale_prices_in_separate_currency_columns(): void
     {
         $empleado = User::where('email', 'empleado@example.com')->firstOrFail();
-        $supplier = Supplier::create(['name' => 'Proveedor Precios']);
+        $supplier = Supplier::create([
+            'name' => 'Proveedor Precios',
+            'tiempo_entrega' => '48 horas',
+        ]);
         $both = Product::create([
             'supplier_id' => $supplier->id,
             'codigo' => 'BOTH',
@@ -148,6 +190,12 @@ class CatalogMvpTest extends TestCase
         $document = new \DOMDocument();
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
+        $headers = array_map(
+            fn (\DOMElement $header) => trim($header->textContent),
+            iterator_to_array($xpath->query('//table/thead/tr/th'))
+        );
+        $this->assertContains('Tiempo de Entrega', $headers);
+        $this->assertNotContains('Variante', $headers);
 
         foreach ([
             [$both, '$12.50', 'Bs. 450.25'],
@@ -155,6 +203,7 @@ class CatalogMvpTest extends TestCase
             [$usdOnly, '$0.00', 'Sin calcular'],
         ] as [$product, $usd, $bs]) {
             $cells = $xpath->query("//tr[@onclick='openProductModal({$product->id})']/td");
+            $this->assertSame('48 horas', trim($cells->item(2)->textContent));
             $this->assertSame($usd, trim($cells->item(5)->textContent));
             $this->assertSame($bs, trim($cells->item(6)->textContent));
         }
@@ -332,4 +381,3 @@ class CatalogMvpTest extends TestCase
         $this->assertStringContainsString('.xlsx', $response->headers->get('Content-Disposition') ?? '');
     }
 }
-

@@ -56,20 +56,12 @@ class CatalogController extends Controller
         [$path, $deletedProducts] = DB::transaction(function () use ($catalog): array {
             $catalog = Catalog::query()->lockForUpdate()->findOrFail($catalog->id);
 
-            if (in_array($catalog->status, ['pendiente', 'procesando'], true)) {
-                return [null, 0];
-            }
-
             $path = $catalog->path;
             $deletedProducts = $catalog->products()->delete();
             $catalog->delete();
 
             return [$path, $deletedProducts];
         });
-
-        if ($path === null) {
-            return redirect()->route('catalogs.index')->with('error', 'No se puede eliminar un catálogo pendiente o en procesamiento.');
-        }
 
         $productLabel = $deletedProducts === 1 ? 'producto vinculado' : 'productos vinculados';
 

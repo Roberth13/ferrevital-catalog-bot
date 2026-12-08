@@ -15,6 +15,8 @@ class Supplier extends Model
         'condiciones',
         'tiempo_entrega',
         'garantia_default',
+        'formula_usd',
+        'formula_bs',
     ];
 
     public function catalogs(): HasMany

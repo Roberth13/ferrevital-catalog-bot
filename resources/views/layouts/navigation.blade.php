@@ -22,7 +22,7 @@
                         </a>
 
                         <a href="{{ route('suppliers.index') }}" class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 transition duration-150 ease-in-out {{ request()->routeIs('suppliers.*') ? 'border-amber-600 text-stone-900 font-semibold' : 'border-transparent text-stone-500 hover:text-stone-700 hover:border-stone-300' }}">
-                            Proveedores
+                            Condiciones de Proveedores
                         </a>
 
                         <a href="{{ route('pricing.index') }}" class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 transition duration-150 ease-in-out {{ request()->routeIs('pricing.*') ? 'border-amber-600 text-stone-900 font-semibold' : 'border-transparent text-stone-500 hover:text-stone-700 hover:border-stone-300' }}">
@@ -66,7 +66,7 @@
                 Catálogos
             </a>
             <a href="{{ route('suppliers.index') }}" class="block px-3 py-2 rounded-md text-base font-medium {{ request()->routeIs('suppliers.*') ? 'bg-stone-200 text-stone-900 font-semibold' : 'text-stone-600 hover:bg-stone-100' }}">
-                Proveedores
+                Condiciones de Proveedores
             </a>
             <a href="{{ route('pricing.index') }}" class="block px-3 py-2 rounded-md text-base font-medium {{ request()->routeIs('pricing.*') ? 'bg-stone-200 text-stone-900 font-semibold' : 'text-stone-600 hover:bg-stone-100' }}">
                 Precios de Venta

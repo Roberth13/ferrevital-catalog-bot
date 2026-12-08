@@ -1,9 +1,9 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-bold text-xl text-stone-800 leading-tight">
-            Proveedores
+            Condiciones de Proveedores
         </h2>
-        <p class="text-xs text-stone-500 mt-0.5">Configuración de condiciones comerciales, garantías y tiempos de entrega</p>
+        <p class="text-xs text-stone-500 mt-0.5">Fórmulas de precios, tiempos de entrega y condiciones comerciales</p>
     </x-slot>
 
     <div class="py-6 sm:py-8">
@@ -21,6 +21,8 @@
                         <thead class="bg-[#FBF9F7]">
                             <tr>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Proveedor</th>
+                                <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Fórmula USD</th>
+                                <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Fórmula Bs</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Tiempo de Entrega</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Garantía por Defecto</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Condiciones</th>
@@ -33,6 +35,12 @@
                                 <tr class="hover:bg-[#FAF8F5] transition-colors">
                                     <td class="px-5 py-3.5 whitespace-nowrap text-sm font-bold text-stone-800">
                                         {{ $supplier->name }}
+                                    </td>
+                                    <td class="px-5 py-3.5 whitespace-nowrap text-sm text-stone-600 font-mono">
+                                        {{ $supplier->formula_usd ?: '—' }}
+                                    </td>
+                                    <td class="px-5 py-3.5 whitespace-nowrap text-sm text-stone-600 font-mono">
+                                        {{ $supplier->formula_bs ?: '—' }}
                                     </td>
                                     <td class="px-5 py-3.5 whitespace-nowrap text-sm text-stone-600">
                                         {{ $supplier->tiempo_entrega ?: '—' }}
@@ -54,7 +62,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-8 text-center text-stone-500 text-sm">
+                                    <td colspan="8" class="px-6 py-8 text-center text-stone-500 text-sm">
                                         No hay proveedores registrados aún.
                                     </td>
                                 </tr>

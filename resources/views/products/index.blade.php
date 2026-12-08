@@ -90,8 +90,8 @@
             @endif
 
             <div id="tableContainer" class="bg-white rounded-xl shadow-xs border border-stone-200 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-stone-200">
+                <div class="overflow-x-auto overscroll-x-contain">
+                    <table class="min-w-[1200px] w-full divide-y divide-stone-200">
                         <thead class="bg-[#FBF9F7]">
                             <tr>
                                 @if(!empty($aiRankRequested))
@@ -99,7 +99,7 @@
                                 @endif
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Proveedor</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Código</th>
-                                <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Variante</th>
+                                <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Tiempo de Entrega</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Nombre</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Costo USD</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-amber-900 uppercase tracking-wider">PVP Venta USD</th>
@@ -107,7 +107,7 @@
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Garantía</th>
                                 <th class="px-5 py-3.5 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Estado</th>
                                 @if(Auth::user()->isAdmin())
-                                    <th class="px-5 py-3.5 text-right text-xs font-semibold text-stone-500 uppercase tracking-wider">Acción</th>
+                                    <th class="sticky right-0 z-20 w-24 border-l border-stone-200 bg-[#FBF9F7] px-4 py-3.5 text-right text-xs font-semibold text-stone-500 uppercase tracking-wider">Acciones</th>
                                 @endif
                             </tr>
                         </thead>
@@ -141,7 +141,7 @@
                                         {{ $product->codigo }}
                                     </td>
                                     <td class="px-5 py-3.5 whitespace-nowrap text-sm text-stone-500">
-                                        {{ $product->variante ?: '—' }}
+                                        {{ $product->supplier?->tiempo_entrega ?: '—' }}
                                     </td>
                                     <td class="px-5 py-3.5 text-sm text-stone-800 max-w-xs" title="{{ $product->nombre }}">
                                         <div class="truncate font-medium">{{ $product->nombre }}</div>
@@ -183,7 +183,7 @@
                                         @endif
                                     </td>
                                     @if(Auth::user()->isAdmin())
-                                        <td class="px-5 py-3.5 whitespace-nowrap text-right text-sm font-medium" onclick="event.stopPropagation()">
+                                        <td class="sticky right-0 z-10 w-24 border-l border-stone-200 bg-white px-4 py-3.5 whitespace-nowrap text-right text-sm font-medium" onclick="event.stopPropagation()">
                                             <a href="{{ route('products.edit', $product) }}" class="text-amber-700 hover:text-amber-900 font-semibold">
                                                 Editar
                                             </a>
@@ -201,6 +201,9 @@
                     </table>
                 </div>
 
+                <p class="border-t border-stone-100 px-4 py-2 text-xs text-stone-500 sm:hidden">
+                    Desliza la tabla horizontalmente para ver más columnas.
+                </p>
                 <div class="p-4 border-t border-stone-200 bg-[#FAF8F5]">
                     {{ $products->links() }}
                 </div>

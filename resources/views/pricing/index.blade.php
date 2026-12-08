@@ -54,7 +54,7 @@
                         <select name="supplier_id" id="supplier_id" class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
                             <option value="">Todos los proveedores (Todo el inventario)</option>
                             @foreach($suppliers as $supplier)
-                                <option value="{{ $supplier->id }}" {{ old('supplier_id') == $supplier->id ? 'selected' : '' }}>
+                                <option value="{{ $supplier->id }}" data-formula-usd="{{ $supplier->formula_usd }}" data-formula-bs="{{ $supplier->formula_bs }}" {{ old('supplier_id') == $supplier->id ? 'selected' : '' }}>
                                     {{ $supplier->name }} ({{ $supplier->products_count }} productos)
                                 </option>
                             @endforeach
@@ -69,8 +69,8 @@
                                 2. Tomar como Costo Base:
                             </label>
                             <select name="base_price" id="base_price" class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
-                                <option value="divisa" {{ old('base_price') == 'divisa' ? 'selected' : '' }}>Precio Divisa (USD / Ref)</option>
-                                <option value="bs" {{ old('base_price') == 'bs' ? 'selected' : '' }}>Precio en Bolívares (Bs)</option>
+                                <option value="divisa" {{ old('base_price') == 'divisa' ? 'selected' : '' }}>Costo en Divisa (USD / Ref)</option>
+                                <option value="bs" {{ old('base_price') == 'bs' ? 'selected' : '' }}>Costo en Bolívares (Bs)</option>
                             </select>
                         </div>
 
@@ -80,8 +80,8 @@
                                 3. Actualizar en columna:
                             </label>
                             <select name="target_price" id="target_price" class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
-                                <option value="precio_venta_usd" {{ old('target_price') == 'precio_venta_usd' ? 'selected' : '' }}>Precio Venta USD (PVP $)</option>
-                                <option value="precio_venta_bs" {{ old('target_price') == 'precio_venta_bs' ? 'selected' : '' }}>Precio Venta Bolívares (PVP Bs)</option>
+                                <option value="precio_venta_usd" {{ old('target_price') == 'precio_venta_usd' ? 'selected' : '' }}>Precio de Venta USD (PVP $)</option>
+                                <option value="precio_venta_bs" {{ old('target_price') == 'precio_venta_bs' ? 'selected' : '' }}>Precio de Venta en Bolívares (PVP Bs)</option>
                             </select>
                         </div>
                     </div>
@@ -154,6 +154,7 @@
             const normalizedWrapEl = document.getElementById('previewNormalizedWrap');
             const normalizedEl = document.getElementById('previewNormalized');
             const resultWrapEl = document.getElementById('previewResultWrap');
+            let suggestedFormula = '';
 
             function normalizeFormula(raw) {
                 let norm = raw.replace(/\s+/g, '');
@@ -288,6 +289,22 @@
                 return val > 0 ? val : 100;
             }
 
+            function applySupplierFormula() {
+                const option = supplierEl.options[supplierEl.selectedIndex];
+                const formulaKey = targetPriceEl.value === 'precio_venta_bs' ? 'formulaBs' : 'formulaUsd';
+                const formula = option ? option.dataset[formulaKey] : '';
+
+                if (formula) {
+                    formulaEl.value = formula;
+                    suggestedFormula = formula;
+                } else if (formulaEl.value === suggestedFormula) {
+                    formulaEl.value = '';
+                    suggestedFormula = '';
+                }
+
+                updatePreview();
+            }
+
             function updatePreview() {
                 const sampleCost = getSampleCost();
                 const basePrefix = basePriceEl.value === 'bs' ? 'Bs. ' : '$';
@@ -323,11 +340,21 @@
                 }
             }
 
-            [supplierEl, basePriceEl, targetPriceEl, roundCentsEl].forEach(el => {
-                el.addEventListener('change', updatePreview);
+            supplierEl.addEventListener('change', applySupplierFormula);
+            basePriceEl.addEventListener('change', updatePreview);
+            targetPriceEl.addEventListener('change', () => {
+                if (!formulaEl.value.trim() || formulaEl.value === suggestedFormula) {
+                    applySupplierFormula();
+                } else {
+                    updatePreview();
+                }
             });
+            roundCentsEl.addEventListener('change', updatePreview);
             formulaEl.addEventListener('input', updatePreview);
 
+            if (!formulaEl.value.trim()) {
+                applySupplierFormula();
+            }
             updatePreview();
         })();
     </script>

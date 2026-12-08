@@ -128,8 +128,15 @@ class ProcessCatalog implements ShouldQueue
         $costUsd = $data['costo_usd'] ?? null;
         $advertencias = $data['advertencias'] ?? [];
         $supplierId = $this->catalog->supplier_id;
+        $catalogId = $this->catalog->id;
 
-        DB::transaction(function () use ($productos, $supplierId, $totalPages, $costUsd, $advertencias) {
+        DB::transaction(function () use ($productos, $supplierId, $catalogId, $totalPages, $costUsd, $advertencias) {
+            $catalog = Catalog::query()->lockForUpdate()->find($catalogId);
+
+            if (! $catalog) {
+                return;
+            }
+
             foreach ($productos as $prod) {
                 $codigo = (string) ($prod['codigo'] ?? '');
                 $variante = (string) ($prod['variante'] ?? '');
@@ -144,7 +151,7 @@ class ProcessCatalog implements ShouldQueue
                         'variante' => $variante,
                     ],
                     [
-                        'catalog_id' => $this->catalog->id,
+                        'catalog_id' => $catalogId,
                         'nombre' => $prod['nombre'] ?? '',
                         'precio_divisa' => $prod['precio_divisa'] ?? null,
                         'precio_bs' => $prod['precio_bs'] ?? null,
@@ -162,7 +169,7 @@ class ProcessCatalog implements ShouldQueue
 
             $message = ! empty($advertencias) ? implode("\n", $advertencias) : null;
 
-            $this->catalog->update([
+            $catalog->update([
                 'status' => 'listo',
                 'total_pages' => $totalPages,
                 'total_products' => count($productos),
@@ -183,4 +190,3 @@ class ProcessCatalog implements ShouldQueue
         ]);
     }
 }
-

@@ -95,7 +95,7 @@
                                 <th class="px-5 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Productos</th>
                                 <th class="px-5 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Costo USD</th>
                                 <th class="px-5 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wider">Mensaje / Error</th>
-                                <th class="px-5 py-3 text-right text-xs font-semibold text-stone-500 uppercase tracking-wider">Acción</th>
+                                <th class="sticky right-0 z-20 w-28 border-l border-stone-200 bg-[#FBF9F7] px-5 py-3 text-right text-xs font-semibold text-stone-500 uppercase tracking-wider">Acciones</th>
                             </tr>
                         </thead>
                         <tbody class="bg-white divide-y divide-stone-100">
@@ -143,20 +143,14 @@
                                             {{ $catalog->message ?: '—' }}
                                         </div>
                                     </td>
-                                    <td class="px-5 py-3.5 whitespace-nowrap text-right">
-                                        @if(in_array($catalog->status, ['pendiente', 'procesando'], true))
-                                            <span class="text-xs text-stone-400" title="No se puede eliminar mientras se procesa">
-                                                En proceso
-                                            </span>
-                                        @else
-                                            <form method="POST" action="{{ route('catalogs.destroy', $catalog) }}" onsubmit="return confirm('¿Eliminar este catálogo, su PDF y todos los productos actualmente vinculados? Esta acción no se puede deshacer.')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-xs font-semibold text-rose-700 hover:text-rose-900">
-                                                    Eliminar
-                                                </button>
-                                            </form>
-                                        @endif
+                                    <td class="sticky right-0 z-10 w-28 border-l border-stone-200 bg-white px-5 py-3.5 text-right whitespace-nowrap">
+                                        <form method="POST" action="{{ route('catalogs.destroy', $catalog) }}" onsubmit="return confirm('¿Eliminar este catálogo, su PDF y todos los productos actualmente vinculados, incluso si está en proceso? Esta acción no se puede deshacer.')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-xs font-semibold text-rose-700 hover:text-rose-900">
+                                                Eliminar
+                                            </button>
+                                        </form>
                                     </td>
                                 </tr>
                             @empty
