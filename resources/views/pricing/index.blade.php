@@ -43,7 +43,7 @@
                     Aplicar Fórmula a Productos
                 </h3>
 
-                <form method="POST" action="{{ route('pricing.apply') }}" class="space-y-6">
+                <form method="POST" action="{{ route('pricing.apply') }}" class="space-y-6" data-confirm-title="Actualizar precios" data-confirm-message="¿Confirmas que deseas calcular y actualizar los precios de venta seleccionados?">
                     @csrf
 
                     <!-- 1. Proveedor -->
@@ -68,7 +68,7 @@
                             <label for="base_price" class="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
                                 2. Tomar como Costo Base:
                             </label>
-                            <select name="base_price" id="base_price" class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
+                            <select name="base_price" id="base_price" required class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
                                 <option value="divisa" {{ old('base_price') == 'divisa' ? 'selected' : '' }}>Costo en Divisa (USD / Ref)</option>
                                 <option value="bs" {{ old('base_price') == 'bs' ? 'selected' : '' }}>Costo en Bolívares (Bs)</option>
                             </select>
@@ -79,7 +79,7 @@
                             <label for="target_price" class="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
                                 3. Actualizar en columna:
                             </label>
-                            <select name="target_price" id="target_price" class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
+                            <select name="target_price" id="target_price" required class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
                                 <option value="precio_venta_usd" {{ old('target_price') == 'precio_venta_usd' ? 'selected' : '' }}>Precio de Venta USD (PVP $)</option>
                                 <option value="precio_venta_bs" {{ old('target_price') == 'precio_venta_bs' ? 'selected' : '' }}>Precio de Venta en Bolívares (PVP Bs)</option>
                             </select>
@@ -131,7 +131,7 @@
 
                     <div class="pt-4 border-t border-stone-100 flex justify-between items-center">
                         <span class="text-xs text-stone-500">Los cambios se reflejarán instantáneamente en el buscador.</span>
-                        <button type="submit" onclick="return confirm('¿Confirmas que deseas calcular y actualizar los precios de venta seleccionados?')" class="px-5 py-2.5 bg-amber-600 text-white font-semibold text-xs uppercase tracking-wider rounded-lg hover:bg-amber-700 transition">
+                        <button type="submit" class="px-5 py-2.5 bg-amber-600 text-white font-semibold text-xs uppercase tracking-wider rounded-lg hover:bg-amber-700 transition">
                             Calcular y Actualizar Precios
                         </button>
                     </div>

@@ -202,6 +202,7 @@
                 <p>Arrastra tu archivo PDF aquí o <span>haz clic para explorar</span></p>
                 <p style="font-size: 0.8rem; margin-top: 0.5rem; opacity: 0.7;">Formatos aceptados: .pdf (Máx. 150 MB)</p>
             </div>
+            <p id="fileValidationError" class="mb-3 text-sm text-rose-700" role="alert" hidden></p>
             <input type="file" name="pdf" id="pdf" accept="application/pdf" required>
 
             <div class="file-info" id="fileInfo" style="display: none;">
@@ -276,12 +277,14 @@
             if (fileInput.files.length > 0) {
                 const file = fileInput.files[0];
                 if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+                    document.getElementById('fileValidationError').hidden = true;
                     fileNameText.textContent = file.name;
                     fileInfo.style.display = 'flex';
                     dropZone.style.display = 'none';
                     submitBtn.disabled = false;
                 } else {
-                    alert('Por favor, selecciona un archivo PDF válido.');
+                    document.getElementById('fileValidationError').textContent = 'Por favor, selecciona un archivo PDF válido.';
+                    document.getElementById('fileValidationError').hidden = false;
                     resetFile();
                 }
             }

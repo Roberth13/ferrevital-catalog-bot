@@ -37,5 +37,6 @@
                 {{ $slot }}
             </div>
         </div>
+        @include('components.form-enhancements')
     </body>
 </html>

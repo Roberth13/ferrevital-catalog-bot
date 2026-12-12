@@ -67,7 +67,7 @@
                 </form>
 
                 <div class="flex justify-start pt-4 mt-4 border-t border-stone-100">
-                    <form method="POST" action="{{ route($supplier->is_active ? 'suppliers.archive' : 'suppliers.restore', $supplier) }}" onsubmit="return confirm('{{ $supplier->is_active ? '¿Archivar este proveedor? Sus productos, catálogos y PDF se conservarán, pero no se podrán cargar nuevos catálogos ni aplicar fórmulas de precios hasta reactivarlo.' : '¿Reactivar este proveedor?' }}')">
+                    <form method="POST" action="{{ route($supplier->is_active ? 'suppliers.archive' : 'suppliers.restore', $supplier) }}" data-confirm-title="{{ $supplier->is_active ? 'Archivar proveedor' : 'Reactivar proveedor' }}" data-confirm-message="{{ $supplier->is_active ? '¿Archivar este proveedor? Sus productos, catálogos y PDF se conservarán, pero no se podrán cargar nuevos catálogos ni aplicar fórmulas de precios hasta reactivarlo.' : '¿Reactivar este proveedor?' }}">
                         @csrf
                         <button type="submit" class="px-4 py-2.5 {{ $supplier->is_active ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' }} rounded-lg font-semibold text-xs uppercase tracking-wider transition">
                             {{ $supplier->is_active ? 'Archivar Proveedor' : 'Reactivar Proveedor' }}

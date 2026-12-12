@@ -144,7 +144,7 @@
                                         </div>
                                     </td>
                                     <td class="sticky right-0 z-10 w-28 border-l border-stone-200 bg-white px-5 py-3.5 text-right whitespace-nowrap">
-                                        <form method="POST" action="{{ route('catalogs.destroy', $catalog) }}" onsubmit="return confirm('¿Eliminar este catálogo, su PDF y todos los productos actualmente vinculados, incluso si está en proceso? Esta acción no se puede deshacer.')">
+                                        <form method="POST" action="{{ route('catalogs.destroy', $catalog) }}" data-confirm-title="Eliminar catálogo" data-confirm-message="¿Eliminar este catálogo, su PDF y todos los productos actualmente vinculados, incluso si está en proceso? Esta acción no se puede deshacer.">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-xs font-semibold text-rose-700 hover:text-rose-900">

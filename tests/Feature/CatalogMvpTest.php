@@ -56,9 +56,21 @@ class CatalogMvpTest extends TestCase
     public function test_admin_can_access_all_modules(): void
     {
         $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $supplier = Supplier::create(['name' => 'Proveedor con catálogo']);
+        Catalog::create([
+            'supplier_id' => $supplier->id,
+            'original_name' => 'catalogo.pdf',
+            'path' => 'catalogs/catalogo.pdf',
+            'status' => 'listo',
+        ]);
 
         $this->actingAs($admin)->get('/products')->assertStatus(200);
-        $this->actingAs($admin)->get('/catalogs')->assertStatus(200);
+        $this->actingAs($admin)
+            ->get('/catalogs')
+            ->assertStatus(200)
+            ->assertSee('id="app-confirmation-dialog"', false)
+            ->assertSee('data-confirm-title="Eliminar catálogo"', false)
+            ->assertSee('name="supplier_name" id="supplier_name" required', false);
         $this->actingAs($admin)->get('/suppliers')->assertStatus(200);
     }
 
@@ -158,6 +170,8 @@ class CatalogMvpTest extends TestCase
         $this->actingAs($admin)
             ->get(route('pricing.index'))
             ->assertOk()
+            ->assertSee('data-confirm-title="Actualizar precios"', false)
+            ->assertSee('name="supplier_id" id="supplier_id" required', false)
             ->assertSee('Proveedor renombrado')
             ->assertSee('data-formula-usd="costo * 1.25"', false)
             ->assertSee('data-formula-bs="costo * 1.30"', false)
