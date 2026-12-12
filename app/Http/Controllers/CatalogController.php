@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class CatalogController extends Controller
 {
@@ -29,9 +30,14 @@ class CatalogController extends Controller
             'last_page' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $supplier = Supplier::firstOrCreate([
-            'name' => trim($request->input('supplier_name')),
-        ]);
+        $supplierName = trim($request->input('supplier_name'));
+        $supplier = Supplier::firstOrCreate(['name' => $supplierName]);
+
+        if (! $supplier->is_active) {
+            throw ValidationException::withMessages([
+                'supplier_name' => 'Este proveedor está archivado. Reactívalo antes de subir un catálogo.',
+            ]);
+        }
 
         $file = $request->file('pdf');
         $originalName = $file->getClientOriginalName();

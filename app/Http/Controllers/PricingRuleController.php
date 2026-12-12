@@ -10,6 +10,7 @@ use App\Services\FormulaPricingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -18,12 +19,11 @@ class PricingRuleController extends Controller
 {
     public function __construct(
         private readonly FormulaPricingService $formulaService
-    ) {
-    }
+    ) {}
 
     public function index(): View
     {
-        $suppliers = Supplier::withCount('products')->orderBy('name')->get();
+        $suppliers = Supplier::where('is_active', true)->withCount('products')->orderBy('name')->get();
         $totalProducts = Product::count();
         $productsWithSalePrice = Product::whereNotNull('precio_venta_usd')
             ->orWhereNotNull('precio_venta_bs')
@@ -42,7 +42,7 @@ class PricingRuleController extends Controller
     public function apply(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'supplier_id' => ['nullable', 'exists:suppliers,id'],
+            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->where('is_active', true)],
             'base_price' => ['required', 'in:divisa,bs'],
             'formula' => ['required', 'string', 'max:255'],
             'target_price' => ['required', 'in:precio_venta_usd,precio_venta_bs'],
@@ -57,11 +57,7 @@ class PricingRuleController extends Controller
             ]);
         }
 
-        $query = Product::query();
-
-        if (! empty($validated['supplier_id'])) {
-            $query->where('supplier_id', $validated['supplier_id']);
-        }
+        $query = Product::where('supplier_id', $validated['supplier_id']);
 
         $baseCol = $validated['base_price'] === 'divisa' ? 'precio_divisa' : 'precio_bs';
         $targetCol = $validated['target_price'];

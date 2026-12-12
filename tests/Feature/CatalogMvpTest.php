@@ -9,7 +9,6 @@ use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -134,7 +133,14 @@ class CatalogMvpTest extends TestCase
         $supplier = Supplier::create(['name' => 'Proveedor con fórmulas']);
 
         $this->actingAs($admin)
+            ->get(route('suppliers.edit', $supplier))
+            ->assertOk()
+            ->assertSee('name="name"', false)
+            ->assertSee('Archivar Proveedor');
+
+        $this->actingAs($admin)
             ->put(route('suppliers.update', $supplier), [
+                'name' => 'Proveedor renombrado',
                 'formula_usd' => 'costo * 1.25',
                 'formula_bs' => 'costo * 1.30',
                 'tiempo_entrega' => '24 a 48 horas',
@@ -143,6 +149,7 @@ class CatalogMvpTest extends TestCase
 
         $this->assertDatabaseHas('suppliers', [
             'id' => $supplier->id,
+            'name' => 'Proveedor renombrado',
             'formula_usd' => 'costo * 1.25',
             'formula_bs' => 'costo * 1.30',
             'tiempo_entrega' => '24 a 48 horas',
@@ -151,10 +158,114 @@ class CatalogMvpTest extends TestCase
         $this->actingAs($admin)
             ->get(route('pricing.index'))
             ->assertOk()
+            ->assertSee('Proveedor renombrado')
             ->assertSee('data-formula-usd="costo * 1.25"', false)
             ->assertSee('data-formula-bs="costo * 1.30"', false)
             ->assertSee('Costo en Divisa (USD / Ref)')
             ->assertSee('Precio de Venta en Bolívares (PVP Bs)');
+    }
+
+    public function test_archiving_supplier_preserves_data_and_removes_it_from_catalog_and_pricing_actions(): void
+    {
+        Storage::fake('local');
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $supplier = Supplier::create(['name' => 'Proveedor archivado']);
+        $catalog = Catalog::create([
+            'supplier_id' => $supplier->id,
+            'original_name' => 'catalogo.pdf',
+            'path' => 'catalogs/catalogo.pdf',
+            'status' => 'listo',
+        ]);
+        Storage::disk('local')->put($catalog->path, 'pdf');
+        $product = Product::create([
+            'supplier_id' => $supplier->id,
+            'catalog_id' => $catalog->id,
+            'codigo' => 'ARCHIVED-1',
+            'nombre' => 'Producto conservado',
+            'precio_divisa' => 10.00,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('suppliers.archive', $supplier))
+            ->assertRedirect(route('suppliers.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('suppliers', ['id' => $supplier->id, 'is_active' => false]);
+        $this->assertDatabaseHas('catalogs', ['id' => $catalog->id]);
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
+        Storage::disk('local')->assertExists($catalog->path);
+
+        $pricingResponse = $this->actingAs($admin)
+            ->get(route('pricing.index'))
+            ->assertOk();
+        $pricingResponse->assertDontSee('value="'.$supplier->id.'" data-formula-usd=', false);
+
+        $this->actingAs($admin)
+            ->post(route('pricing.apply'), [
+                'supplier_id' => $supplier->id,
+                'base_price' => 'divisa',
+                'formula' => 'costo * 2',
+                'target_price' => 'precio_venta_usd',
+            ])
+            ->assertSessionHasErrors('supplier_id');
+
+        $this->actingAs($admin)
+            ->post(route('catalogs.store'), [
+                'supplier_name' => 'Proveedor archivado',
+                'pdf' => UploadedFile::fake()->create('catalogo.pdf', 10, 'application/pdf'),
+            ])
+            ->assertSessionHasErrors('supplier_name');
+
+        $this->actingAs($admin)
+            ->post(route('suppliers.restore', $supplier))
+            ->assertRedirect(route('suppliers.index'));
+
+        $this->assertDatabaseHas('suppliers', ['id' => $supplier->id, 'is_active' => true]);
+    }
+
+    public function test_pricing_update_requires_one_supplier_and_only_changes_that_suppliers_products(): void
+    {
+        $admin = User::where('email', 'admin@example.com')->firstOrFail();
+        $supplier = Supplier::create(['name' => 'Proveedor seleccionado']);
+        $otherSupplier = Supplier::create(['name' => 'Otro proveedor']);
+        $selectedProduct = Product::create([
+            'supplier_id' => $supplier->id,
+            'codigo' => 'PRICE-SELECTED',
+            'nombre' => 'Producto seleccionado',
+            'precio_divisa' => 10.00,
+            'precio_venta_usd' => 5.00,
+        ]);
+        $otherProduct = Product::create([
+            'supplier_id' => $otherSupplier->id,
+            'codigo' => 'PRICE-OTHER',
+            'nombre' => 'Producto no seleccionado',
+            'precio_divisa' => 20.00,
+            'precio_venta_usd' => 7.00,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('pricing.apply'), [
+                'base_price' => 'divisa',
+                'formula' => 'costo * 2',
+                'target_price' => 'precio_venta_usd',
+            ])
+            ->assertSessionHasErrors('supplier_id');
+
+        $this->assertSame(5.00, (float) $selectedProduct->fresh()->precio_venta_usd);
+        $this->assertSame(7.00, (float) $otherProduct->fresh()->precio_venta_usd);
+
+        $this->actingAs($admin)
+            ->post(route('pricing.apply'), [
+                'supplier_id' => $supplier->id,
+                'base_price' => 'divisa',
+                'formula' => 'costo * 2',
+                'target_price' => 'precio_venta_usd',
+            ])
+            ->assertRedirect(route('pricing.index'))
+            ->assertSessionHas('status', 'Se actualizaron correctamente 1 precios de venta (precio_venta_usd).');
+
+        $this->assertSame(20.00, (float) $selectedProduct->fresh()->precio_venta_usd);
+        $this->assertSame(7.00, (float) $otherProduct->fresh()->precio_venta_usd);
     }
 
     public function test_product_list_shows_sale_prices_in_separate_currency_columns(): void
@@ -187,7 +298,7 @@ class CatalogMvpTest extends TestCase
         $response = $this->actingAs($empleado)->get('/products');
         $response->assertOk()->assertSeeInOrder(['PVP Venta USD', 'PVP Venta Bs']);
 
-        $document = new \DOMDocument();
+        $document = new \DOMDocument;
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
         $headers = array_map(

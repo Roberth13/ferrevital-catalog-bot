@@ -35,6 +35,9 @@
                                 <tr class="hover:bg-[#FAF8F5] transition-colors">
                                     <td class="px-5 py-3.5 whitespace-nowrap text-sm font-bold text-stone-800">
                                         {{ $supplier->name }}
+                                        @unless($supplier->is_active)
+                                            <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-600">Archivado</span>
+                                        @endunless
                                     </td>
                                     <td class="px-5 py-3.5 whitespace-nowrap text-sm text-stone-600 font-mono">
                                         {{ $supplier->formula_usd ?: '—' }}

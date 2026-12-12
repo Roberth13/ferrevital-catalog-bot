@@ -46,20 +46,20 @@
                 <form method="POST" action="{{ route('pricing.apply') }}" class="space-y-6">
                     @csrf
 
-                    <!-- 1. Alcance (Proveedor o Todos) -->
+                    <!-- 1. Proveedor -->
                     <div>
                         <label for="supplier_id" class="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
-                            1. ¿A qué proveedor aplicar?
+                            1. Selecciona un proveedor
                         </label>
-                        <select name="supplier_id" id="supplier_id" class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
-                            <option value="">Todos los proveedores (Todo el inventario)</option>
+                        <select name="supplier_id" id="supplier_id" required class="block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2.5 border text-stone-900 bg-white">
+                            <option value="" disabled {{ old('supplier_id') ? '' : 'selected' }}>Selecciona un proveedor</option>
                             @foreach($suppliers as $supplier)
                                 <option value="{{ $supplier->id }}" data-formula-usd="{{ $supplier->formula_usd }}" data-formula-bs="{{ $supplier->formula_bs }}" {{ old('supplier_id') == $supplier->id ? 'selected' : '' }}>
                                     {{ $supplier->name }} ({{ $supplier->products_count }} productos)
                                 </option>
                             @endforeach
                         </select>
-                        <p class="text-xs text-stone-500 mt-1">Puedes aplicar la regla a una marca específica o a todo el catálogo al mismo tiempo.</p>
+                        <p class="text-xs text-stone-500 mt-1">La fórmula solo actualizará los precios de los productos del proveedor seleccionado.</p>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">

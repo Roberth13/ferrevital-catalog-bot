@@ -26,7 +26,7 @@
 
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-stone-600">Nombre del Proveedor</label>
-                        <input type="text" disabled value="{{ $supplier->name }}" class="mt-1 block w-full bg-stone-100 rounded-lg border-stone-200 shadow-2xs sm:text-sm px-3 py-2 border text-stone-600 cursor-not-allowed">
+                        <input type="text" name="name" id="name" required maxlength="255" value="{{ old('name', $supplier->name) }}" class="mt-1 block w-full rounded-lg border-stone-300 shadow-2xs focus:border-amber-600 focus:ring-amber-600 sm:text-sm px-3 py-2 border text-stone-900">
                     </div>
 
                     <div>
@@ -65,6 +65,15 @@
                         </button>
                     </div>
                 </form>
+
+                <div class="flex justify-start pt-4 mt-4 border-t border-stone-100">
+                    <form method="POST" action="{{ route($supplier->is_active ? 'suppliers.archive' : 'suppliers.restore', $supplier) }}" onsubmit="return confirm('{{ $supplier->is_active ? '¿Archivar este proveedor? Sus productos, catálogos y PDF se conservarán, pero no se podrán cargar nuevos catálogos ni aplicar fórmulas de precios hasta reactivarlo.' : '¿Reactivar este proveedor?' }}')">
+                        @csrf
+                        <button type="submit" class="px-4 py-2.5 {{ $supplier->is_active ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' }} rounded-lg font-semibold text-xs uppercase tracking-wider transition">
+                            {{ $supplier->is_active ? 'Archivar Proveedor' : 'Reactivar Proveedor' }}
+                        </button>
+                    </form>
+                </div>
 
             </div>
         </div>

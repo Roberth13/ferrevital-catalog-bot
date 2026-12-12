@@ -17,7 +17,15 @@ class Supplier extends Model
         'garantia_default',
         'formula_usd',
         'formula_bs',
+        'is_active',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
 
     public function catalogs(): HasMany
     {
